@@ -3,6 +3,7 @@
 // No escribe en la BD: el carrito vive en el navegador y lo actualiza el panel con lo que devuelve esta accion.
 import { ejecutar, type Dependencias, type ResultadoAsistente } from "@/lib/asistente/agente";
 import { errorLegible, interpretar } from "@/lib/asistente/llm";
+import { filtrarPorNombre } from "@/lib/asistente/nombres";
 import { buscarProductos } from "@/lib/catalogo";
 import { prisma } from "@/lib/prisma";
 import { usuarioActual } from "@/lib/sesion";
@@ -22,8 +23,9 @@ export async function preguntarAsistente(texto: string): Promise<ResultadoAsiste
       // buscarProductos ya deja fuera los ocultos y busca sin tildes
       buscar: async (p) =>
         (await buscarProductos({ q: p.texto ?? "", categoria: p.categoria ?? "", min: null, max: p.maxEuros ?? null, orden: "precio-asc" })).map(aProducto),
+      // palabra a palabra y en singular ("ramos de girasoles" -> "Ramo de girasoles"), sobre el catalogo visible
       buscarPorNombre: async (q) =>
-        (await buscarProductos({ q, categoria: "", min: null, max: null, orden: "precio-asc" })).map(aProducto),
+        filtrarPorNombre(await buscarProductos({ q: "", categoria: "", min: null, max: null, orden: "precio-asc" }), q).map(aProducto),
       usuarioId: usuario?.id ?? null,
       pedidosDe: (usuarioId) =>
         prisma.pedido.findMany({

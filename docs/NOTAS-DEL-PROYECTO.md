@@ -265,7 +265,8 @@ Diseño en `docs/superpowers/specs/2026-12-02-asistente-voz-design.md`. Adaptado
   `anadir_al_carrito` y `ver_mis_pedidos`. Sus parámetros se validan en código y los productos se buscan con
   `buscarProductos` (respeta `visible` y busca sin tildes): nombres, precios y stock salen siempre de la BD.
 - **Añadir al carrito** no pide confirmación (se deshace con un clic) y nunca pasa del stock. Si el nombre encaja con
-  varios productos, pregunta cuál; agotado u oculto, no se añade. El carrito es de Zustand: la acción devuelve `anadir` y
+  varios productos, pregunta cuál (el nombre se busca palabra a palabra, sin tildes y en singular:
+  `src/lib/asistente/nombres.ts`; «ramos de girasoles» encuentra «Ramo de girasoles»); agotado u oculto, no se añade. El carrito es de Zustand: la acción devuelve `anadir` y
   el panel llama a `useCarrito.getState().anadir`.
 - **Pedidos:** solo los del usuario de `usuarioActual()`, los 3 últimos. Sin sesión, ni se consulta.
 - **LLM:** `LLM=gemini` (por defecto, el que vale en Vercel) u `ollama` (solo local). Si el modelo principal da 503 o se queda
