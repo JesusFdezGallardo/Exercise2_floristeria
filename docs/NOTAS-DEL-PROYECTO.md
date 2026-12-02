@@ -253,6 +253,27 @@ Para ver el SQL que genera Prisma con una búsqueda de ejemplo (rosas, de Amor, 
 - `/cuenta/avisos` muestra los pendientes (con "Quitar") y los enviados de los últimos 30 días
   (`DIAS_HISTORIAL_AVISOS`).
 
+## Asistente de voz
+
+Diseño en `docs/superpowers/specs/2026-12-02-asistente-voz-design.md`. Adaptado del agente de voz del calendario.
+
+- **Recorrido:** el panel (`src/components/asistente/panel-asistente.tsx`) graba, Whisper transcribe **en el
+  navegador** (`public/whisper-worker.js`, copia literal del calendario; el audio no sale del equipo) y la Server Action
+  `preguntarAsistente` (`src/app/asistente/actions.ts`) llama al LLM (`src/lib/asistente/llm.ts`) y a `ejecutar`
+  (`src/lib/asistente/agente.ts`). La respuesta se lee con `speechSynthesis`.
+- **El LLM solo elige** una de tres herramientas (`src/lib/asistente/herramientas.ts`): `buscar_productos`,
+  `anadir_al_carrito` y `ver_mis_pedidos`. Sus parámetros se validan en código y los productos se buscan con
+  `buscarProductos` (respeta `visible` y busca sin tildes): nombres, precios y stock salen siempre de la BD.
+- **Añadir al carrito** no pide confirmación (se deshace con un clic) y nunca pasa del stock. Si el nombre encaja con
+  varios productos, pregunta cuál; agotado u oculto, no se añade. El carrito es de Zustand: la acción devuelve `anadir` y
+  el panel llama a `useCarrito.getState().anadir`.
+- **Pedidos:** solo los del usuario de `usuarioActual()`, los 3 últimos. Sin sesión, ni se consulta.
+- **LLM:** `LLM=gemini` (por defecto, el que vale en Vercel) u `ollama` (solo local). Esperas 20 s / 60 s (respaldo) /
+  90 s (Ollama); los errores llegan en español con `errorLegible`. Las respuestas son plantillas
+  (`src/lib/asistente/respuestas.ts`), sin un segundo LLM.
+- **El modelo de voz se descarga al abrir el asistente**, no al entrar en la tienda (serían ~150 MB para cada visita).
+- No sale en `/admin`. Imports relativos en `src/lib/asistente/`: Vitest no tiene el alias `@/`.
+
 ## Base de datos y entorno
 - **Dos URLs de Neon:** `DATABASE_URL` (con pooler, la usa la app) y `DIRECT_URL` (sin pooler, la usan las migraciones,
   ver `prisma.config.ts`). Si las migraciones se cuelgan o fallan raro, revisa que `DIRECT_URL` no lleve `-pooler`.

@@ -22,6 +22,7 @@ cualquier CVC; no se cobra nada)
 | **Checkout con Stripe y pago de prueba** | Crea una cuenta, pulsa "Pagar", rellena la entrega (prueba el CP `08201`) y paga con `4242 4242 4242 4242` | `src/app/checkout/actions.ts`, `src/lib/pago.ts`, `src/lib/stripe.ts` |
 | **Webhook de confirmación de pago** | Tras pagar, `/checkout/exito` pasa a "Pago confirmado" y el pedido aparece como PAGADO en "Mis pedidos" y en el admin | `src/app/api/webhooks/stripe/route.ts` |
 | **Emails vía Resend** | Llega un email de confirmación con las líneas, la entrega y el total (sin dominio propio, Resend solo entrega a la dirección de la cuenta de Resend) | `src/lib/email.ts`, `src/lib/plantilla-email.ts` |
+| **Asistente de voz para comprar** | Pulsa «Asistente» (abajo a la derecha) y di o escribe «un ramo para un aniversario, menos de 40 euros» o «añade el ramo de rosas rojas». La primera vez descarga la voz (~150 MB) | `src/components/asistente/`, `src/app/asistente/actions.ts`, `src/lib/asistente/` |
 | **Panel de administrador** | Entra con la cuenta de administrador en `/admin`: filtra pedidos por estado, abre uno y avánzalo (pagado → enviado → entregado) | `src/app/admin/`, `src/lib/estados.ts` |
 | **Aplicación desplegada** | https://exercise2-floristeria.vercel.app | Vercel (deploy en cada push a `main`), `.github/workflows/ci.yml` |
 

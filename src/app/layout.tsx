@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
+import { PanelAsistente } from "@/components/asistente/panel-asistente";
 import { Cabecera } from "@/components/cabecera";
 import { SincronizarCarrito } from "@/components/sincronizar-carrito";
 import { Toaster } from "@/components/ui/sonner";
@@ -45,6 +46,7 @@ export default async function RootLayout({
         <SincronizarCarrito usuarioId={usuario?.id ?? null} />
         <Cabecera />
         {children}
+        <PanelAsistente />
         <Toaster position="bottom-right" />
       </body>
     </html>
