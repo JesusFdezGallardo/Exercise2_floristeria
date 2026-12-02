@@ -38,7 +38,7 @@ function intencionDe(nombre: string | undefined, args: unknown, nota: string): I
 }
 
 // Gemini: REST generateContent con function calling. La clave va en una cabecera, nunca en la URL (acabaria en logs).
-// 503 ("high demand"): un reintento y, si sigue, el modelo de respaldo. El 429 (limite por minuto) NO se reintenta.
+// 503 ("high demand"): un reintento y, si sigue, los respaldos. El 429 no repite el mismo modelo: pasa al siguiente.
 async function conGemini(texto: string): Promise<Intencion> {
   const clave = process.env.GEMINI_API_KEY;
   if (!clave) throw new Error("Falta GEMINI_API_KEY");
@@ -69,7 +69,9 @@ async function conGemini(texto: string): Promise<Intencion> {
       throw e;
     }
   };
-  const saturado = (x: Response | null) => !x || x.status === 503;
+  // 429 (limite por minuto) cuenta como "siguiente modelo": en Gemini el cupo es por modelo, asi que probar otro no
+  // gasta el mismo cupo (prueba real en Vercel: el 429 cortaba todo con otro modelo libre). El mismo modelo no se repite.
+  const saturado = (x: Response | null) => !x || x.status === 503 || x.status === 429;
   let r = await intentar(principal);
   if (r?.status === 503) { await new Promise((ok) => setTimeout(ok, 1500)); r = await intentar(principal); }
   for (const modelo of respaldos) {
