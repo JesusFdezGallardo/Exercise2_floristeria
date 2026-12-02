@@ -9,7 +9,16 @@ export type Intencion = { herramienta: NombreHerramienta; args: unknown } | { he
 
 // Cuanto se espera a cada modelo. Hallazgo en el calendario: con Gemini saturado el principal daba 503 y el respaldo
 // tardo 50 s en contestar; con 20 s para todos se cortaba siempre. Ollama carga el modelo en la primera frase.
-export const ESPERA = { principal: 20_000, respaldo: 60_000, local: 90_000 };
+// Con dos respaldos, 30 s cada uno: en el peor caso el cliente espera ~80 s y no ~140 s.
+export const ESPERA = { principal: 20_000, respaldo: 30_000, local: 90_000 };
+
+// Todos los modelos de Gemini saturados o mudos: el cliente ve el mismo mensaje que con un corte por tiempo
+export class ErrorSaturado extends Error {
+  constructor() {
+    super("Gemini: todos los modelos saturados");
+    this.name = "ErrorSaturado";
+  }
+}
 
 const SISTEMA = `Eres el asistente de compra de la floristeria ${TIENDA.nombre} (ramos y centros de mesa).
 Te llega lo que el cliente ha dicho, ya transcrito. Elige UNA de las herramientas y rellena sus parametros.
@@ -34,7 +43,9 @@ async function conGemini(texto: string): Promise<Intencion> {
   const clave = process.env.GEMINI_API_KEY;
   if (!clave) throw new Error("Falta GEMINI_API_KEY");
   const principal = process.env.GEMINI_MODELO || "gemini-3.8-flash";
-  const respaldo = process.env.GEMINI_RESPALDO || "gemini-3.5-flash";
+  // Prueba real: con 3.8 y 3.5 saturados a la vez (503), solo contestaba 3.5-flash-lite. Se prueban en orden.
+  const respaldos = (process.env.GEMINI_RESPALDO || "gemini-3.5-flash,gemini-3.5-flash-lite")
+    .split(",").map((m) => m.trim()).filter(Boolean);
   const pedir = (modelo: string) =>
     fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
       method: "POST",
@@ -49,18 +60,23 @@ async function conGemini(texto: string): Promise<Intencion> {
       signal: AbortSignal.timeout(modelo === principal ? ESPERA.principal : ESPERA.respaldo),
     });
   // Prueba real en Vercel: el principal se quedo mudo (sin 503, sin nada) y el respaldo contestaba en 4 s.
-  // Un corte por tiempo del principal tambien pasa al respaldo; cualquier otro error de red sube tal cual.
-  const conPrincipal = async () => {
+  // Un corte por tiempo pasa al siguiente modelo igual que un 503; cualquier otro error de red sube tal cual.
+  const intentar = async (modelo: string) => {
     try {
-      return await pedir(principal);
+      return await pedir(modelo);
     } catch (e) {
       if ((e as Error)?.name === "TimeoutError") return null;
       throw e;
     }
   };
-  let r = await conPrincipal();
-  if (r?.status === 503) { await new Promise((ok) => setTimeout(ok, 1500)); r = await conPrincipal(); }
-  if (!r || r.status === 503) r = await pedir(respaldo);
+  const saturado = (x: Response | null) => !x || x.status === 503;
+  let r = await intentar(principal);
+  if (r?.status === 503) { await new Promise((ok) => setTimeout(ok, 1500)); r = await intentar(principal); }
+  for (const modelo of respaldos) {
+    if (!saturado(r)) break;
+    r = await intentar(modelo);
+  }
+  if (!r || r.status === 503) throw new ErrorSaturado();
   const datos = await r.json();
   if (!r.ok) throw new Error(r.status === 429 ? "Gemini: límite de la capa gratuita, espera un minuto" : `Gemini respondió ${r.status}`);
   const partes: { text?: string; functionCall?: { name: string; args?: unknown } }[] = datos.candidates?.[0]?.content?.parts ?? [];
@@ -90,7 +106,7 @@ async function conOllama(texto: string): Promise<Intencion> {
 export function errorLegible(e: unknown, p: "gemini" | "ollama" = proveedor()): string {
   const nombre = (e as Error)?.name;
   const m = (e as Error)?.message ?? String(e);
-  if (nombre === "TimeoutError" || nombre === "AbortError") {
+  if (nombre === "TimeoutError" || nombre === "AbortError" || nombre === "ErrorSaturado") {
     return p === "ollama"
       ? "El modelo local tarda demasiado. ¿Está Ollama abierto y el modelo descargado?"
       : "El asistente está saturado y no ha contestado a tiempo. Prueba otra vez en un momento.";

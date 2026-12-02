@@ -56,12 +56,25 @@ describe("interpretar con Gemini", () => {
     expect((await interpretar("borra todo")).herramienta).toBeNull();
   });
 
-  it("503, reintento y corte del respaldo: rechaza tras tres llamadas, la ultima a otro modelo", async () => {
+  it("503, reintento y corte de los dos respaldos: rechaza tras cuatro llamadas, cada respaldo un modelo distinto", async () => {
     simularFetch([{ status: 503 }, { status: 503 }, corte()]);
     await expect(interpretar("rosas")).rejects.toThrow();
-    expect(llamadas).toHaveLength(3);
-    const modelo = (u: string) => u.split("/models/")[1].split(":")[0];
-    expect(modelo(llamadas[2].url)).not.toBe(modelo(llamadas[0].url));
+    expect(llamadas).toHaveLength(4);
+    const modelos = llamadas.map((l) => l.url.split("/models/")[1].split(":")[0]);
+    expect(new Set(modelos.slice(1)).size).toBe(3); // principal (reintento), respaldo y segundo respaldo
+  });
+
+  it("principal y primer respaldo saturados (prueba real): contesta el segundo respaldo", async () => {
+    simularFetch([{ status: 503 }, { status: 503 }, { status: 503 }, gemini([{ functionCall: { name: "ver_mis_pedidos", args: {} } }])]);
+    expect((await interpretar("mi pedido")).herramienta).toBe("ver_mis_pedidos");
+    expect(llamadas).toHaveLength(4);
+    expect(llamadas[3].url).toContain("gemini-3.5-flash-lite");
+  });
+
+  it("todos saturados: el mensaje es el de saturado, no 'respondio 503'", async () => {
+    simularFetch([{ status: 503 }]);
+    const e = await interpretar("rosas").catch((x) => x);
+    expect(errorLegible(e, "gemini")).toBe("El asistente está saturado y no ha contestado a tiempo. Prueba otra vez en un momento.");
   });
 
   it("si el principal no contesta a tiempo, usa el respaldo (prueba real: gemini-3.8-flash mudo, 3.5 en 4 s)", async () => {

@@ -268,8 +268,9 @@ Diseño en `docs/superpowers/specs/2026-12-02-asistente-voz-design.md`. Adaptado
   varios productos, pregunta cuál; agotado u oculto, no se añade. El carrito es de Zustand: la acción devuelve `anadir` y
   el panel llama a `useCarrito.getState().anadir`.
 - **Pedidos:** solo los del usuario de `usuarioActual()`, los 3 últimos. Sin sesión, ni se consulta.
-- **LLM:** `LLM=gemini` (por defecto, el que vale en Vercel) u `ollama` (solo local). Esperas 20 s / 60 s (respaldo) /
-  90 s (Ollama); los errores llegan en español con `errorLegible`. Las respuestas son plantillas
+- **LLM:** `LLM=gemini` (por defecto, el que vale en Vercel) u `ollama` (solo local). Si el modelo principal da 503 o se queda
+  mudo, prueba `gemini-3.5-flash` y luego `gemini-3.5-flash-lite` (`GEMINI_RESPALDO`, separados por comas). Esperas 20 s /
+  30 s por respaldo / 90 s (Ollama); los errores llegan en español con `errorLegible`. Las respuestas son plantillas
   (`src/lib/asistente/respuestas.ts`), sin un segundo LLM.
 - **El modelo de voz se descarga al abrir el asistente**, no al entrar en la tienda (serían ~150 MB para cada visita).
 - No sale en `/admin`. Imports relativos en `src/lib/asistente/`: Vitest no tiene el alias `@/`.
