@@ -32,7 +32,11 @@ export function PanelAsistente() {
   const corte = useRef<ReturnType<typeof setTimeout> | null>(null);
   const final = useRef<HTMLDivElement>(null);
 
-  useEffect(() => final.current?.scrollIntoView({ block: "end" }), [mensajes, estado]);
+  // Con llaves: en Chrome scrollIntoView devuelve una Promise, y si el efecto la devuelve React la toma por la funcion
+  // de limpieza ("destroy is not a function") y tumba la pagina entera.
+  useEffect(() => {
+    final.current?.scrollIntoView({ block: "end" });
+  }, [mensajes, estado]);
 
   if (ruta.startsWith("/admin")) return null;
 
