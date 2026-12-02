@@ -64,6 +64,14 @@ describe("interpretar con Gemini", () => {
     expect(modelo(llamadas[2].url)).not.toBe(modelo(llamadas[0].url));
   });
 
+  it("si el principal no contesta a tiempo, usa el respaldo (prueba real: gemini-3.8-flash mudo, 3.5 en 4 s)", async () => {
+    simularFetch([corte(), gemini([{ functionCall: { name: "buscar_productos", args: { texto: "rosas" } } }])]);
+    expect(await interpretar("rosas")).toEqual({ herramienta: "buscar_productos", args: { texto: "rosas" } });
+    expect(llamadas).toHaveLength(2);
+    const modelo = (u: string) => u.split("/models/")[1].split(":")[0];
+    expect(modelo(llamadas[1].url)).not.toBe(modelo(llamadas[0].url));
+  });
+
   it("429: no reintenta y pide esperar", async () => {
     simularFetch([{ status: 429, json: { error: { message: "quota" } } }]);
     const e = await interpretar("rosas").catch((x) => x);

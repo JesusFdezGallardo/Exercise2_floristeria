@@ -48,9 +48,19 @@ async function conGemini(texto: string): Promise<Intencion> {
       }),
       signal: AbortSignal.timeout(modelo === principal ? ESPERA.principal : ESPERA.respaldo),
     });
-  let r = await pedir(principal);
-  if (r.status === 503) { await new Promise((ok) => setTimeout(ok, 1500)); r = await pedir(principal); }
-  if (r.status === 503) r = await pedir(respaldo);
+  // Prueba real en Vercel: el principal se quedo mudo (sin 503, sin nada) y el respaldo contestaba en 4 s.
+  // Un corte por tiempo del principal tambien pasa al respaldo; cualquier otro error de red sube tal cual.
+  const conPrincipal = async () => {
+    try {
+      return await pedir(principal);
+    } catch (e) {
+      if ((e as Error)?.name === "TimeoutError") return null;
+      throw e;
+    }
+  };
+  let r = await conPrincipal();
+  if (r?.status === 503) { await new Promise((ok) => setTimeout(ok, 1500)); r = await conPrincipal(); }
+  if (!r || r.status === 503) r = await pedir(respaldo);
   const datos = await r.json();
   if (!r.ok) throw new Error(r.status === 429 ? "Gemini: límite de la capa gratuita, espera un minuto" : `Gemini respondió ${r.status}`);
   const partes: { text?: string; functionCall?: { name: string; args?: unknown } }[] = datos.candidates?.[0]?.content?.parts ?? [];
