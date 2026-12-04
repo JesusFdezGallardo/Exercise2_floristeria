@@ -72,6 +72,10 @@ Tienda Volta del curso. Está desplegada en https://exercise2-floristeria.vercel
 - **Búsqueda sin tildes:** el catálogo busca en `Producto.nombreBusqueda` (nombre en minúsculas y sin tildes, con
   `normalizar()` y `escaparLike()` de `src/lib/busqueda.ts`). Quien cree o renombre productos tiene que rellenarla;
   hoy lo hacen el seed y `guardarProducto` (admin de productos).
+- **Asistente de voz** (`src/lib/asistente/`, `src/components/asistente/`, `src/app/asistente/actions.ts`): el LLM
+  (`LLM=gemini` u `ollama`) solo elige una de tres herramientas; `ejecutar` lo valida contra la BD (nombres, precios y
+  stock nunca del LLM) y el panel añade al carrito del navegador. Whisper corre en el navegador y se descarga al abrir el
+  panel. Detalles en las NOTAS.
 - **Emails:** sin dominio propio, Resend solo envía desde `onboarding@resend.dev` y a la dirección de la cuenta; si
   `EMAIL_PRUEBAS` tiene valor, todos los emails van ahí (`src/lib/email.ts`).
 
